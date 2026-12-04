@@ -1,0 +1,40 @@
+# Credentials
+.env
+.env.*
+!.env.example
+
+# Python environments
+.venv/
+venv/
+
+# Python cache
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Generated databases
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# Runtime logs
+logs/
+*.log
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE configuration
+.vscode/
+.idea/
+
+# Udacity starter files and submission archive
+starter/
+*.zip
+*.tar.gz
+
+# Operating system files
+.DS_Store
+Thumbs.db
