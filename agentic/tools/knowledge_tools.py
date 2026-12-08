@@ -1,9 +1,10 @@
-import re
+from functools import lru_cache
 from pathlib import Path
+
 from sqlalchemy import create_engine
-from sqlalchemy.exc import SQLAlchemyError
 
 from data.models.udahub import Knowledge
+from agentic.tools.hybrid_retrieval import HybridRetriever
 from utils import get_session
 
 
@@ -14,65 +15,88 @@ DB_PATH = (
 
 engine = create_engine(f"sqlite:///{DB_PATH.as_posix()}")
 
-
-STOP_WORDS = {
-    "i", "a", "an", "the", "to", "is", "my",
-    "how", "can", "do", "of", "in", "for",
-    "me", "it", "and", "with", "what", "on",
-    "you", "am", "have", "not", "want", "please"
-}
+MIN_SIMILARITY = 0.30
 
 
-def tokenize(text):
-    return set(re.findall(r"\b\w+\b", text.lower())) - STOP_WORDS
+@lru_cache(maxsize=8)
+def get_retriever(account_id: str = "cultpass"):
+    with get_session(engine) as session:
+        articles = session.query(Knowledge).filter_by(
+            account_id=account_id
+        ).all()
+
+        documents = [
+            {
+                "article_id": article.article_id,
+                "title": article.title,
+                "content": article.content,
+                "tags": article.tags
+            }
+            for article in articles
+        ]
+
+    if not documents:
+        return None
+
+    return HybridRetriever(documents)
 
 
-def retrieve_knowledge(query: str, account_id: str = None) -> dict:
+def invalidate_retrieval_cache():
+    get_retriever.cache_clear()
+
+
+def retrieve_knowledge(
+    query: str,
+    account_id: str = None,
+    top_k: int = 3
+) -> dict:
+
     if not isinstance(query, str) or not query.strip():
-        return {"success": False, "error": "Invalid query"}
-
-    query_words = tokenize(query)
-
-    if not query_words:
-        return {"success": False, "error": "No searchable keywords"}
+        return {
+            "success": False,
+            "confidence": 0.0,
+            "error": "Invalid query"
+        }
 
     try:
-        with get_session(engine) as session:
-            articles = session.query(Knowledge)
+        retriever = get_retriever(account_id or "cultpass")
 
-            if account_id:
-                articles = articles.filter_by(account_id=account_id)
-
-            best_article = None
-            best_score = 0.0
-
-            for article in articles.all():
-                article_words = tokenize(
-                    f"{article.title} {article.content} {article.tags or ''}"
-                )
-
-                score = len(
-                    query_words & article_words
-                ) / len(query_words)
-
-                if score > best_score:
-                    best_score = score
-                    best_article = article
-
-            if best_article is None:
-                return {
-                    "success": False,
-                    "confidence": 0.0,
-                    "error": "No relevant article found"
-                }
-
+        if retriever is None:
             return {
-                "success": True,
-                "article_id": best_article.article_id,
-                "title": best_article.title,
-                "content": best_article.content,
-                "confidence": round(best_score, 2)
+                "success": False,
+                "confidence": 0.0,
+                "error": "Knowledge base is empty"
             }
 
-    except SQLAlchemyError:
-        return {"success": False, "error": "Database error"}
+        results = retriever.search(
+            query,
+            top_k=top_k,
+            min_similarity=MIN_SIMILARITY
+        )
+
+        if not results:
+            return {
+                "success": False,
+                "confidence": 0.0,
+                "error": "No relevant articles found"
+            }
+
+        best = results[0]
+
+        return {
+            "success": True,
+            "article_id": best["article_id"],
+            "title": best["title"],
+            "content": best["content"],
+            "confidence": best["semantic_score"],
+            "keyword_score": best["keyword_score"],
+            "hybrid_score": best["hybrid_score"],
+            "sources": results
+        }
+
+    except Exception as e:
+        return {
+            "success": False,
+            "confidence": 0.0,
+            "error": f"Retrieval failed: {type(e).__name__}"
+        }

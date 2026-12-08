@@ -83,6 +83,7 @@ class AgentState(TypedDict, total=False):
     confidence: float
     status: str
     article_id: str
+    sources: list[dict]
     tool_usage: list[str]
     escalation_summary: str
     preferences: str
@@ -138,6 +139,7 @@ def prepare_ticket(state: AgentState) -> dict:
         "confidence": 0.0,
         "status": "pending",
         "article_id": "",
+        "sources": [],
         "tool_usage": [],
         "escalation_summary": "",
         "saved_ticket_id": ""
