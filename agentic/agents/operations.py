@@ -6,6 +6,10 @@ from langchain_core.messages import (
     HumanMessage,
     AIMessage
 )
+from agentic.exceptions import (
+    InfrastructureError,
+    LLMExecutionError
+)
 from dotenv import load_dotenv
 
 from agentic.schemas import OperationsDecision
@@ -46,9 +50,15 @@ def operations_agent(state: dict) -> dict:
     execution_trace = []
 
     try:
+        conversation_context = "\n".join(
+    f"{message.type}: {message.content}"
+    for message in state["messages"][-7:-1]
+)
+
         execution = run_tool_loop(
             query=query,
-            customer_email=email
+            customer_email=email,
+            conversation_context=conversation_context
         )
 
         tool_usage = execution.get("tool_usage", [])
@@ -152,16 +162,10 @@ Rules:
 
         return result
 
-    except Exception as e:
-        print(f"Operations agent error: {type(e).__name__}")
+    except InfrastructureError:
+        raise
 
-        return {
-            "email": email,
-            "status": "unresolved",
-            "route": "escalation",
-            "confidence": 0.0,
-            "tool_usage": tool_usage,
-            "tool_results": tool_results,
-            "execution_trace": execution_trace,
-            "resolution_reason": "Operations agent execution failed"
-        }
+    except Exception as e:
+        raise LLMExecutionError(
+            "Operations agent execution failed"
+        ) from e

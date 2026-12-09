@@ -5,6 +5,7 @@ from sqlalchemy import create_engine
 
 from data.models.udahub import Knowledge
 from agentic.tools.hybrid_retrieval import HybridRetriever
+from agentic.exceptions import RetrievalError
 from utils import get_session
 
 
@@ -95,8 +96,6 @@ def retrieve_knowledge(
         }
 
     except Exception as e:
-        return {
-            "success": False,
-            "confidence": 0.0,
-            "error": f"Retrieval failed: {type(e).__name__}"
-        }
+        raise RetrievalError(
+            "Knowledge retrieval failed"
+        ) from e

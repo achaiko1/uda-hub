@@ -9,7 +9,11 @@ from typing import TypedDict, Annotated
 from langchain_core.messages import BaseMessage, HumanMessage
 from langgraph.graph import StateGraph, START, END
 from langgraph.graph.message import add_messages
-from langgraph.checkpoint.memory import MemorySaver
+from agentic.checkpointing import get_checkpointer
+from agentic.exceptions import (
+    InfrastructureError,
+    PersistenceError
+)
 
 from agentic.agents.supervisor import supervisor_agent
 from agentic.agents.knowledge import knowledge_agent
@@ -17,6 +21,7 @@ from agentic.agents.operations import operations_agent
 from agentic.agents.escalation import escalation_agent
 
 from agentic.tools.memory_tools import load_history, save_interaction
+
 
 LOG_DIR = Path(__file__).resolve().parents[1] / "logs"
 LOG_DIR.mkdir(exist_ok=True)
@@ -63,8 +68,11 @@ def logged_agent(name, agent):
                     article_id=result.get("article_id"),
                     citation_ids=result.get("citation_ids", []),
                     tool_usage=result.get("tool_usage", []),
-                    execution_trace=result.get("execution_trace", [])
-            )
+                    execution_trace=result.get("execution_trace", []),
+                    summary_generation_failed=result.get(
+                        "summary_generation_failed", False
+                    ),
+                )
 
 
             return result
@@ -103,6 +111,7 @@ class AgentState(TypedDict, total=False):
     execution_trace: list[dict]
     escalation_summary: str
     escalation_details: dict
+    summary_generation_failed: bool
     preferences: str
     saved_ticket_id: str
 
@@ -140,8 +149,15 @@ def prepare_ticket(state: AgentState) -> dict:
                     except (ValueError, AttributeError):
                         continue
 
+        except InfrastructureError:
+            raise
+
         except Exception as e:
             log_event("history_error", error=type(e).__name__)
+
+            raise PersistenceError(
+                "Customer history could not be loaded"
+            ) from e
 
     if metadata.get("preferences"):
         preferences = metadata["preferences"]
@@ -167,23 +183,21 @@ def prepare_ticket(state: AgentState) -> dict:
         "execution_trace": [],
         "escalation_summary": "",
         "escalation_details": {},
+        "summary_generation_failed": False,
         "saved_ticket_id": ""
     }
 
 
 def persist_ticket(state: AgentState) -> dict:
-    log_event(
-        "ticket_outcome",
-        classification=state.get("classification"),
-        status=state.get("status"),
-        confidence=state.get("confidence"),
-        tool_usage=state.get("tool_usage", []),
-        article_id=state.get("article_id")
-    )
-
     email = state.get("email")
+    status = state.get("status")
 
     if not email:
+        if status == "escalated":
+            raise PersistenceError(
+                "Cannot save escalation without customer identity"
+            )
+
         return {"saved_ticket_id": ""}
 
     question = next(
@@ -210,11 +224,34 @@ def persist_ticket(state: AgentState) -> dict:
             channel=state.get("metadata", {}).get("channel", "chat")
         )
 
+        if not ticket_id and status == "escalated":
+            raise PersistenceError(
+                "Escalation ticket could not be created"
+            )
+
+        log_event(
+            "ticket_outcome",
+            classification=state.get("classification"),
+            status=status,
+            confidence=state.get("confidence"),
+            tool_usage=state.get("tool_usage", []),
+            article_id=state.get("article_id"),
+            persisted=bool(ticket_id),
+            ticket_id=ticket_id
+        )
+
         return {"saved_ticket_id": ticket_id or ""}
+
+    except InfrastructureError as e:
+        log_event("persistence_error", error=type(e).__name__)
+        raise
 
     except Exception as e:
         log_event("persistence_error", error=type(e).__name__)
-        return {"saved_ticket_id": ""}
+
+        raise PersistenceError(
+            "Failed to save customer interaction"
+        ) from e
 
 
 def route_ticket(state: AgentState) -> str:
@@ -268,6 +305,13 @@ builder.add_conditional_edges(
 builder.add_edge("escalation", "persist")
 builder.add_edge("persist", END)
 
-orchestrator = builder.compile(
-    checkpointer=MemorySaver()
-)
+def create_orchestrator(checkpointer=None):
+    if checkpointer is None:
+        checkpointer = get_checkpointer()
+
+    return builder.compile(
+        checkpointer=checkpointer
+    )
+
+
+orchestrator = create_orchestrator()

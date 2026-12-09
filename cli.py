@@ -3,6 +3,10 @@ from dotenv import load_dotenv
 from langchain_core.messages import HumanMessage
 
 from agentic.workflow import orchestrator
+from agentic.session_manager import (
+    invoke_session,
+    SessionIdentityError
+)
 
 load_dotenv()
 
@@ -30,17 +34,26 @@ def main():
         if not question:
             continue
 
-        result = orchestrator.invoke(
-            {
-                "messages": [HumanMessage(content=question)],
-                "email": email,
-                "metadata": {
-                    "channel": "chat",
-                    "preferences": preferences
-                }
-            },
-            config=config
-        )
+        try:
+            result = invoke_session(
+                orchestrator=orchestrator,
+                data={
+                    "messages": [
+                        HumanMessage(content=question)
+                    ],
+                    "metadata": {
+                        "channel": "chat",
+                        "preferences": preferences
+                    }
+                },
+                config=config,
+                email=email
+            )
+
+        except SessionIdentityError as e:
+            print(f"Session error: {e}")
+            continue
+
 
         print("\nAssistant:", result["messages"][-1].content)
         print("Status:", result["status"])

@@ -1,7 +1,7 @@
 from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.exc import SQLAlchemyError
-
+from agentic.exceptions import DatabaseError
 from data.models.cultpass import User, Subscription
 from utils import get_session
 
@@ -35,8 +35,10 @@ def lookup_account(email: str) -> dict:
                 "is_blocked": user.is_blocked
             }
 
-    except SQLAlchemyError:
-        return {"success": False, "error": "Database error"}
+    except SQLAlchemyError as e:
+        raise DatabaseError(
+            "CultPass database operation failed"
+        ) from e
 
 
 def check_subscription(email: str) -> dict:
@@ -66,5 +68,7 @@ def check_subscription(email: str) -> dict:
                 "monthly_quota": subscription.monthly_quota
             }
 
-    except SQLAlchemyError:
-        return {"success": False, "error": "Database error"}
+    except SQLAlchemyError as e:
+        raise DatabaseError(
+            "CultPass database operation failed"
+        ) from e

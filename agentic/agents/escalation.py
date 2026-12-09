@@ -13,6 +13,7 @@ load_dotenv()
 
 def escalation_agent(state: dict) -> dict:
     query = state["messages"][-1].content
+    summary_generation_failed = False
 
     try:
         llm = ChatOpenAI(
@@ -58,8 +59,8 @@ Rules:
             ))
         ])
 
-    except Exception as e:
-        print(f"Escalation agent error: {type(e).__name__}")
+    except Exception:
+        summary_generation_failed = True
 
         summary = EscalationSummary(
             issue=query,
@@ -96,6 +97,7 @@ Rules:
         ],
         "escalation_summary": formatted_summary,
         "escalation_details": summary.model_dump(),
+        "summary_generation_failed": summary_generation_failed,
         "status": "escalated",
         "route": "finish"
     }

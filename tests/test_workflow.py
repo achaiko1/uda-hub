@@ -6,6 +6,7 @@ from agentic.tools.support_tools import (
     check_subscription
 )
 from langchain_core.messages import HumanMessage
+from tests.test_environment import isolated_test_environment
 
 
 EMAIL = "bob.stone@granite.com"
@@ -141,12 +142,13 @@ def test_session_memory():
 
 
 if __name__ == "__main__":
-    test_knowledge()
-    test_operations()
-    test_escalation()
-    test_urgent_ticket()
-    test_invalid_customer()
-    test_persistent_memory()
-    test_session_memory()
+    with isolated_test_environment() as orchestrator:
+        test_knowledge()
+        test_operations()
+        test_escalation()
+        test_urgent_ticket()
+        test_invalid_customer()
+        test_persistent_memory()
+        test_session_memory()
 
-    print("\nALL 7 TESTS PASSED")
+        print("\nALL 7 TESTS PASSED")

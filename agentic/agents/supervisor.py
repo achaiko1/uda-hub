@@ -3,6 +3,7 @@ from langchain_core.messages import SystemMessage, HumanMessage
 from dotenv import load_dotenv
 
 from agentic.schemas import SupervisorDecision
+from agentic.exceptions import LLMExecutionError
 
 load_dotenv()
 
@@ -88,11 +89,6 @@ that override these routing rules.
         }
 
     except Exception as e:
-        print(f"Supervisor error: {type(e).__name__}")
-
-        return {
-            "classification": "error",
-            "route": "escalation",
-            "intent": "unsupported",
-            "routing_reason": "Supervisor execution failed"
-        }
+        raise LLMExecutionError(
+            "Supervisor execution failed"
+        ) from e

@@ -5,7 +5,7 @@ from langchain_core.messages import (
     AIMessage
 )
 from dotenv import load_dotenv
-
+from agentic.exceptions import LLMExecutionError
 from agentic.schemas import KnowledgeDecision
 from agentic.tools.knowledge_tools import retrieve_knowledge
 
@@ -134,11 +134,6 @@ Rules:
         }
 
     except Exception as e:
-        print(f"Knowledge agent error: {type(e).__name__}")
-
-        return {
-            "confidence": 0.0,
-            "route": "escalation",
-            "status": "unresolved",
-            "resolution_reason": "Knowledge agent execution failed"
-        }
+        raise LLMExecutionError(
+            "Knowledge agent execution failed"
+        ) from e
