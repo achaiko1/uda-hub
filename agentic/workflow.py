@@ -62,7 +62,8 @@ def logged_agent(name, agent):
                     confidence=result.get("confidence"),
                     article_id=result.get("article_id"),
                     citation_ids=result.get("citation_ids", []),
-                    tool_usage=result.get("tool_usage", [])
+                    tool_usage=result.get("tool_usage", []),
+                    execution_trace=result.get("execution_trace", [])
             )
 
 
@@ -98,6 +99,8 @@ class AgentState(TypedDict, total=False):
     citation_ids: list[int]
     resolution_reason: str
     tool_usage: list[str]
+    tool_results: list[dict]
+    execution_trace: list[dict]
     escalation_summary: str
     escalation_details: dict
     preferences: str
@@ -160,6 +163,8 @@ def prepare_ticket(state: AgentState) -> dict:
         "citation_ids": [],
         "resolution_reason": "",
         "tool_usage": [],
+        "tool_results": [],
+        "execution_trace": [],
         "escalation_summary": "",
         "escalation_details": {},
         "saved_ticket_id": ""

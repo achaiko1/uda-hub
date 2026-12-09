@@ -50,6 +50,8 @@ Rules:
                 f"Metadata: {state.get('metadata', {})}\n"
                 f"Confidence: {state.get('confidence', 0.0)}\n"
                 f"Tools used: {state.get('tool_usage', [])}\n"
+                f"Tool results: {state.get('tool_results', [])}\n"
+                f"Execution trace: {state.get('execution_trace', [])}\n"
                 f"Customer history: {state.get('history', [])}\n"
                 f"Customer preferences: {state.get('preferences', '')}\n"
                 f"Session messages: {state['messages'][-6:]}"

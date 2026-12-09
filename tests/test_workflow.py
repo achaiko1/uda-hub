@@ -47,10 +47,18 @@ def test_operations():
 
     assert result["classification"] == "operations"
     assert result["status"] == "resolved"
-    assert "lookup_account" in result["tool_usage"]
-    assert "check_subscription" in result["tool_usage"]
+    assert "subscription_lookup" in result["tool_usage"]
+    assert result["tool_results"]
+    assert result["execution_trace"]
 
-    print("PASS: Support operations")
+    assert any(
+        item["tool"] == "subscription_lookup"
+        and item["success"]
+        for item in result["execution_trace"]
+    )
+
+    print("PASS: Dynamic support operations")
+
 
 
 def test_escalation():
