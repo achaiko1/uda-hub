@@ -48,15 +48,23 @@ def logged_agent(name, agent):
             result = agent(state)
 
             log_event(
-                "agent_decision",
-                agent=name,
-                classification=result.get("classification"),
-                route=result.get("route"),
-                status=result.get("status"),
-                confidence=result.get("confidence"),
-                article_id=result.get("article_id"),
-                tool_usage=result.get("tool_usage", [])
+                    "agent_decision",
+                    agent=name,
+                    classification=result.get(
+                        "classification",
+                        state.get("classification")
+                    ),
+                    route=result.get("route"),
+                    intent=result.get("intent", state.get("intent")),
+                    routing_reason=result.get("routing_reason"),
+                    resolution_reason=result.get("resolution_reason"),
+                    status=result.get("status"),
+                    confidence=result.get("confidence"),
+                    article_id=result.get("article_id"),
+                    citation_ids=result.get("citation_ids", []),
+                    tool_usage=result.get("tool_usage", [])
             )
+
 
             return result
 
@@ -79,13 +87,19 @@ class AgentState(TypedDict, total=False):
     email: str
     account_id: str
     classification: str
+    intent: str
+    routing_reason: str
     route: str
     confidence: float
     status: str
     article_id: str
     sources: list[dict]
+    cited_sources: list[dict]
+    citation_ids: list[int]
+    resolution_reason: str
     tool_usage: list[str]
     escalation_summary: str
+    escalation_details: dict
     preferences: str
     saved_ticket_id: str
 
@@ -135,13 +149,19 @@ def prepare_ticket(state: AgentState) -> dict:
         "history": history,
         "preferences": preferences,
         "classification": "",
+        "intent": "",
+        "routing_reason": "",
         "route": "",
         "confidence": 0.0,
         "status": "pending",
         "article_id": "",
         "sources": [],
+        "cited_sources": [],
+        "citation_ids": [],
+        "resolution_reason": "",
         "tool_usage": [],
         "escalation_summary": "",
+        "escalation_details": {},
         "saved_ticket_id": ""
     }
 
