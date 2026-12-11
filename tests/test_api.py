@@ -309,6 +309,160 @@ class TestAPI(unittest.TestCase):
 
         self.assertEqual(email, EMAIL)
 
+    @patch("api.main.invoke_session")
+    def test_tool_execution_telemetry(self, mock_invoke):
+        session_id, headers = self.create_test_session()
+
+        mock_invoke.return_value = {
+            "messages": [
+                AIMessage(content="Your monthly quota is 4.")
+            ],
+            "status": "resolved",
+            "classification": "operations",
+            "tool_usage": ["subscription_lookup"],
+            "execution_trace": [
+                {
+                    "iteration": 1,
+                    "tool": "subscription_lookup",
+                    "success": True,
+                    "latency_ms": 4.10,
+                    "error": None
+                }
+            ]
+        }
+
+        response = self.client.post(
+            "/chat",
+            headers=headers,
+            json={
+                "session_id": session_id,
+                "message": "What is my monthly quota?"
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        trace = response.json()["execution_trace"][0]
+
+        self.assertEqual(trace["tool"], "subscription_lookup")
+        self.assertEqual(trace["iteration"], 1)
+        self.assertTrue(trace["success"])
+        self.assertAlmostEqual(trace["latency_ms"], 4.10)
+        self.assertIsNone(trace["error"])
+
+    @patch("api.main.invoke_session")
+    def test_source_citation_mapping(self, mock_invoke):
+        session_id, headers = self.create_test_session()
+
+        mock_invoke.return_value = {
+            "messages": [
+                AIMessage(
+                    content="Reset your password. [Source 3]"
+                )
+            ],
+            "status": "resolved",
+            "classification": "knowledge",
+            "citation_ids": [3],
+            "cited_sources": [
+                {
+                    "article_id": "article-123",
+                    "title": "Login Issues",
+                    "content": "Use Forgot Password.",
+                    "semantic_score": 0.45,
+                    "keyword_score": 6.161,
+                    "hybrid_score": 0.0492
+                }
+            ]
+        }
+
+        response = self.client.post(
+            "/chat",
+            headers=headers,
+            json={
+                "session_id": session_id,
+                "message": "How do I reset my password?"
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        result = response.json()
+        source = result["sources"][0]
+
+        self.assertEqual(result["citation_ids"], [3])
+        self.assertEqual(source["citation_id"], 3)
+        self.assertEqual(source["article_id"], "article-123")
+        self.assertEqual(source["title"], "Login Issues")
+        self.assertEqual(
+            source["content"],
+            "Use Forgot Password."
+        )
+        self.assertAlmostEqual(
+            source["semantic_score"], 0.45
+        )
+
+    @patch("api.main.orchestrator")
+    def test_execution_metadata_recovery(self, mock_graph):
+        session_id, headers = self.create_test_session()
+
+        snapshot = MagicMock()
+        snapshot.next = ()
+
+        snapshot.values = {
+            "email": EMAIL,
+            "messages": [
+                HumanMessage(content="My quota?"),
+                AIMessage(content="Your quota is 4.")
+            ],
+            "status": "resolved",
+            "classification": "operations",
+            "intent": "account_lookup",
+            "saved_ticket_id": "test-ticket",
+            "tool_usage": ["subscription_lookup"],
+            "resolution_reason": "Subscription verified.",
+            "execution_trace": [
+                {
+                    "iteration": 1,
+                    "tool": "subscription_lookup",
+                    "success": True,
+                    "latency_ms": 4.10,
+                    "error": None
+                }
+            ]
+        }
+
+        mock_graph.get_state.return_value = snapshot
+
+        response = self.client.get(
+            f"/sessions/{session_id}",
+            headers=headers
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        result = response.json()
+        recovered = result["last_response"]
+
+        self.assertEqual(result["message_count"], 2)
+        self.assertIsNotNone(recovered)
+        self.assertEqual(
+            recovered["classification"], "operations"
+        )
+        self.assertEqual(
+            recovered["saved_ticket_id"], "test-ticket"
+        )
+        self.assertEqual(
+            recovered["resolution_reason"],
+            "Subscription verified."
+        )
+        self.assertAlmostEqual(
+            recovered["execution_trace"][0]["latency_ms"],
+            4.10
+        )
+        self.assertIsNone(recovered["latency_ms"])
+        mock_graph.invoke.assert_not_called()
+
+
 
 if __name__ == "__main__":
     unittest.main()

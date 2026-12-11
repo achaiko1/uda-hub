@@ -37,6 +37,24 @@ class ChatRequest(BaseModel):
     )
 
 
+class ToolExecutionTrace(BaseModel):
+    iteration: int
+    tool: str
+    success: bool
+    latency_ms: float
+    error: str | None = None
+
+
+class SourceCitation(BaseModel):
+    citation_id: int
+    article_id: str
+    title: str
+    content: str
+    semantic_score: float = 0.0
+    keyword_score: float = 0.0
+    hybrid_score: float = 0.0
+
+
 class ChatResponse(BaseModel):
     session_id: str
     response: str
@@ -53,9 +71,17 @@ class ChatResponse(BaseModel):
         default_factory=list
     )
 
+    execution_trace: list[ToolExecutionTrace] = Field(
+        default_factory=list
+    )
+
+    sources: list[SourceCitation] = Field(
+        default_factory=list
+    )
+
     resolution_reason: str = ""
     saved_ticket_id: str = ""
-    latency_ms: float = 0.0
+    latency_ms: float | None = None
 
 
 class SessionMessage(BaseModel):
@@ -72,3 +98,4 @@ class SessionHistoryResponse(BaseModel):
     status: str = ""
     classification: str = ""
     saved_ticket_id: str = ""
+    last_response: ChatResponse | None = None

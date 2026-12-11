@@ -1,5 +1,5 @@
 from fastapi import FastAPI, HTTPException
-
+from api.serializers import serialize_chat_response
 from api.schemas import (
     HealthResponse,
     SessionRequest,
@@ -173,18 +173,10 @@ def chat(
             detail="Temporary service unavailable"
         )
 
-    return ChatResponse(
+    return serialize_chat_response(
         session_id=request.session_id,
-        response=result["messages"][-1].content,
-        status=result.get("status", ""),
-        classification=result.get("classification", ""),
-        intent=result.get("intent", ""),
-        confidence=result.get("confidence", 0.0),
-        tool_usage=result.get("tool_usage", []),
-        citation_ids=result.get("citation_ids", []),
-        resolution_reason=result.get("resolution_reason", ""),
-        saved_ticket_id=result.get("saved_ticket_id", ""),
-        latency_ms=round(latency_ms, 2)
+        state=result,
+        latency_ms=latency_ms
     )
 
 
@@ -240,11 +232,31 @@ def get_session_history(
         if message.type in ("human", "ai")
     ]
 
+    last_response = None
+
+    state_messages = state.get("messages", [])
+
+    if (
+        not snapshot.next
+        and state_messages
+        and state_messages[-1].type == "ai"
+        and state.get("status") in (
+            "resolved",
+            "escalated",
+            "pending"
+        )
+    ):
+        last_response = serialize_chat_response(
+            session_id=session_id,
+            state=state
+        )
+
     return SessionHistoryResponse(
         session_id=session_id,
         messages=messages,
         message_count=len(messages),
         status=state.get("status", ""),
         classification=state.get("classification", ""),
-        saved_ticket_id=state.get("saved_ticket_id", "")
+        saved_ticket_id=state.get("saved_ticket_id", ""),
+        last_response=last_response
     )
