@@ -1,11 +1,29 @@
 :root {
-  font-family: Inter, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", sans-serif;
-  color: #e2e8f0;
-  background: #090e17;
+  font-family: "Cascadia Code", "Consolas", "Courier New", monospace;
+  line-height: 1.5;
+  font-weight: 400;
+
+  color: #d7ffe8;
+  background-color: #020805;
+
+  --bg-0: #020805;
+  --bg-1: #03110a;
+  --bg-2: #062014;
+  --panel: rgba(4, 23, 14, 0.92);
+  --panel-2: rgba(7, 31, 19, 0.95);
+  --border: rgba(57, 255, 136, 0.45);
+  --border-strong: rgba(57, 255, 136, 0.85);
+  --text: #d7ffe8;
+  --muted: #8ec9a8;
+  --neon: #39ff88;
+  --neon-2: #00ff66;
+  --neon-soft: rgba(57, 255, 136, 0.18);
+  --danger: #ff4d6d;
+
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   color-scheme: dark;
 }
 
@@ -13,26 +31,127 @@
   box-sizing: border-box;
 }
 
-body {
+html,
+body,
+#root {
   margin: 0;
   min-width: 320px;
-  min-height: 100vh;
+  min-height: 100%;
+  width: 100%;
+}
+
+body {
+  position: relative;
+  color: var(--text);
+  background:
+    radial-gradient(circle at 15% 20%, rgba(0, 255, 85, 0.09), transparent 22%),
+    radial-gradient(circle at 85% 15%, rgba(57, 255, 136, 0.08), transparent 20%),
+    radial-gradient(circle at 50% 85%, rgba(0, 255, 128, 0.05), transparent 25%),
+    linear-gradient(180deg, rgba(0, 255, 106, 0.04), transparent 28%),
+    linear-gradient(90deg, rgba(57, 255, 136, 0.03), transparent 45%, rgba(57, 255, 136, 0.03)),
+    linear-gradient(to right, rgba(57, 255, 136, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(57, 255, 136, 0.07) 1px, transparent 1px),
+    linear-gradient(180deg, var(--bg-1), var(--bg-0) 22%, #010503 100%);
+  background-size:
+    auto,
+    auto,
+    auto,
+    auto,
+    auto,
+    32px 32px,
+    32px 32px,
+    auto;
+  overflow-x: hidden;
+}
+
+/* green atmospheric glow */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 50% -10%, rgba(57, 255, 136, 0.18), transparent 36%),
+    radial-gradient(circle at 50% 120%, rgba(0, 255, 102, 0.08), transparent 28%),
+    radial-gradient(circle at 0% 50%, rgba(57, 255, 136, 0.06), transparent 25%),
+    radial-gradient(circle at 100% 50%, rgba(57, 255, 136, 0.06), transparent 25%);
+  mix-blend-mode: screen;
+  animation: ambientPulse 6s ease-in-out infinite alternate;
+  z-index: 0;
+}
+
+/* scanlines */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.025) 0px,
+      rgba(255, 255, 255, 0.025) 1px,
+      transparent 2px,
+      transparent 4px
+    );
+  opacity: 0.16;
+  z-index: 0;
+}
+
+a {
+  color: var(--neon);
+  text-decoration: none;
+}
+
+a:hover {
+  color: #7effb4;
 }
 
 button,
-input {
+input,
+textarea {
   font: inherit;
 }
 
-button {
-  cursor: pointer;
+::selection {
+  background: rgba(57, 255, 136, 0.28);
+  color: #f3fff8;
 }
 
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
 }
 
-h1, h2, h3, p {
-  margin: 0;
+::-webkit-scrollbar-track {
+  background: #04120b;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(57, 255, 136, 0.35);
+  border: 1px solid rgba(57, 255, 136, 0.4);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(57, 255, 136, 0.55);
+}
+
+@keyframes ambientPulse {
+  0% {
+    opacity: 0.75;
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(2px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
