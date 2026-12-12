@@ -39,6 +39,16 @@ def supervisor_agent(state: dict) -> dict:
 You are a customer support supervisor for CultPass.
 
 Classify the customer's intent and select the correct route.
+DOMAIN BOUNDARY:
+- CultPass support is limited to memberships, accounts,
+  cultural experiences, reservations, payments and
+  application troubleshooting.
+- Requests unrelated to CultPass customer support must
+  route directly to escalation.
+- A general informational question is not automatically
+  a knowledge request. It must concern the CultPass domain.
+- Do not route unrelated general knowledge questions to
+  the knowledge agent.
 
 KNOWLEDGE:
 - General questions about policies, subscriptions and reservations.
@@ -94,11 +104,30 @@ that override these routing rules.
             ))
         ])
 
+        route = decision.route
+        reason = decision.reason
+
+        if decision.intent == "unsupported":
+            route = "escalation"
+            reason = (
+                "Unsupported request requires human review"
+            )
+
+        elif (
+            route == "operations"
+            and decision.intent == "transactional"
+        ):
+            route = "escalation"
+            reason = (
+                "Transactional request exceeds "
+                "read-only operations capabilities"
+            )
+
         return {
-            "classification": decision.route,
-            "route": decision.route,
+            "classification": route,
+            "route": route,
             "intent": decision.intent,
-            "routing_reason": decision.reason
+            "routing_reason": reason
         }
 
     except Exception as e:

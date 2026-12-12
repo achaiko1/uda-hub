@@ -145,6 +145,78 @@ class TestStructuredOutputs(unittest.TestCase):
 
         self.assertEqual(result["route"], "escalation")
 
+    def test_transactional_operations_override(self):
+        from unittest.mock import patch
+        from langchain_core.messages import HumanMessage
+        from agentic.agents.supervisor import supervisor_agent
+        from agentic.schemas import SupervisorDecision
+
+        with patch("agentic.agents.supervisor.ChatOpenAI") as mock:
+            mock.return_value.with_structured_output.return_value.invoke.return_value = (
+                SupervisorDecision(
+                    route="operations",
+                    intent="transactional",
+                    reason="Account modification requested"
+                )
+            )
+
+            result = supervisor_agent({
+                "messages": [
+                    HumanMessage(content="Restore my account access")
+                ]
+            })
+
+            self.assertEqual(result["route"], "escalation")
+            self.assertEqual(result["classification"], "escalation")
+
+    def test_unsupported_knowledge_override(self):
+        from unittest.mock import patch
+        from langchain_core.messages import HumanMessage
+        from agentic.agents.supervisor import supervisor_agent
+        from agentic.schemas import SupervisorDecision
+
+        with patch("agentic.agents.supervisor.ChatOpenAI") as mock:
+            mock.return_value.with_structured_output.return_value.invoke.return_value = (
+                SupervisorDecision(
+                    route="knowledge",
+                    intent="unsupported",
+                    reason="Unrelated informational request"
+                )
+            )
+
+            result = supervisor_agent({
+                "messages": [
+                    HumanMessage(content="Explain astrophysics")
+                ]
+            })
+
+            self.assertEqual(result["route"], "escalation")
+            self.assertEqual(result["classification"], "escalation")
+
+    def test_valid_operations_preserved(self):
+        from unittest.mock import patch
+        from langchain_core.messages import HumanMessage
+        from agentic.agents.supervisor import supervisor_agent
+        from agentic.schemas import SupervisorDecision
+
+        with patch("agentic.agents.supervisor.ChatOpenAI") as mock:
+            mock.return_value.with_structured_output.return_value.invoke.return_value = (
+                SupervisorDecision(
+                    route="operations",
+                    intent="account_lookup",
+                    reason="Subscription lookup requested"
+                )
+            )
+
+            result = supervisor_agent({
+                "messages": [
+                    HumanMessage(content="What is my subscription tier?")
+                ]
+            })
+
+            self.assertEqual(result["route"], "operations")
+            self.assertEqual(result["classification"], "operations")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

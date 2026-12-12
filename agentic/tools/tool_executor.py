@@ -129,8 +129,13 @@ Tool selection rules:
 - For subscription status, membership tier, or monthly quota,
   call subscription_lookup only.
 - For account details or blocked status, call account_lookup only.
-- Call both tools only if the customer explicitly needs
-  information from both.
+- Call both tools only when the customer requests attributes
+  that require two different tools.
+- Multiple subscription attributes such as tier, status and
+  monthly quota require subscription_lookup ONLY.
+- The word "both" does not imply that both tools are needed.
+- Do not retrieve unrelated account information.
+- Once the requested attributes have been retrieved, stop.
 - Account lookup is not a prerequisite for subscription lookup.
 
 - Use the supplied customer email for every lookup.
