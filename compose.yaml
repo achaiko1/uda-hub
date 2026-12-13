@@ -1,0 +1,34 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: udahub-backend:local
+    env_file:
+      - .env
+    expose:
+      - "8000"
+    volumes:
+      - core_data:/app/data/core
+      - external_data:/app/data/external
+      - model_cache:/app/model_cache
+      - workflow_logs:/app/logs
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: udahub-frontend:local
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  core_data:
+  external_data:
+  model_cache:
+  workflow_logs:

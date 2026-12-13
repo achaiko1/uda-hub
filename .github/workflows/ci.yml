@@ -1,0 +1,81 @@
+name: UDA-Hub CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend Tests and Evaluation Validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Build backend Docker image
+        run: docker build -t udahub-backend:ci .
+
+      - name: Run deterministic regression tests
+        run: |
+          docker run --rm --network none \
+            -e OPENAI_API_KEY=ci-placeholder \
+            udahub-backend:ci \
+            python -m unittest \
+            tests.test_structured_outputs \
+            tests.test_tool_execution \
+            tests.test_reliability \
+            tests.test_api -v
+
+      - name: Validate development evaluation dataset
+        run: |
+          docker run --rm --network none \
+            -e OPENAI_API_KEY=ci-placeholder \
+            udahub-backend:ci \
+            python -m evaluation.runner \
+            --split development --dry-run
+
+      - name: Validate held-out evaluation dataset
+        run: |
+          docker run --rm --network none \
+            -e OPENAI_API_KEY=ci-placeholder \
+            udahub-backend:ci \
+            python -m evaluation.runner \
+            --split held_out --dry-run
+
+  frontend:
+    name: Frontend Lint and Production Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Configure Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run lint checks
+        run: npm run lint
+
+      - name: Build production frontend
+        run: npm run build
+
+      - name: Verify frontend Docker image
+        run: docker build -t udahub-frontend:ci .

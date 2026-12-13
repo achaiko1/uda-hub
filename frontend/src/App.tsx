@@ -21,8 +21,10 @@ import {
 
 import ExecutionInspector from './ExecutionInspector'
 import './App.css'
+import DemoExplorer from './DemoExplorer'
 
 function App() {
+  const [page, setPage] = useState<'terminal' | 'explorer'>('terminal')
   const [online, setOnline] = useState(false)
   const [email, setEmail] = useState('bob.stone@granite.com')
   const [session, setSession] = useState<Session | null>(null)
@@ -86,7 +88,7 @@ function App() {
       behavior: 'smooth',
       block: 'nearest',
     })
-  }, [messages, sending])
+  }, [messages, sending, page])
 
   async function handleCreateSession() {
     if (!email.trim() || creatingSession || restoring) return
@@ -134,6 +136,33 @@ function App() {
     setLastResponse(null)
     setMessage('')
     setError('')
+  }
+
+  function selectDemoCustomer(selectedEmail: string) {
+    if (sending || creatingSession || restoring) return
+    if (session && email !== selectedEmail) {
+      if (!window.confirm('Start a new conversation with this demo customer?')) return
+      try {
+        clearSession()
+      } catch {
+        setError('Unable to clear the saved browser session.')
+        setPage('terminal')
+        return
+      }
+      setSession(null)
+      setMessages([])
+      setLastResponse(null)
+      setMessage('')
+    }
+    setEmail(selectedEmail)
+    setError('')
+    setPage('terminal')
+  }
+
+  function selectDemoPrompt(prompt: string) {
+    if (sending || creatingSession || restoring) return
+    setMessage(prompt)
+    setPage('terminal')
   }
 
   async function handleSendMessage() {
@@ -185,12 +214,29 @@ function App() {
           </div>
         </div>
 
+        <nav className="demo-nav" aria-label="Main navigation">
+          <button type="button" className={page === 'terminal' ? 'selected' : ''}
+            aria-current={page === 'terminal' ? 'page' : undefined}
+            onClick={() => setPage('terminal')}>Terminal</button>
+          <button type="button" className={page === 'explorer' ? 'selected' : ''}
+            aria-current={page === 'explorer' ? 'page' : undefined}
+            onClick={() => setPage('explorer')}>Demo Explorer</button>
+        </nav>
+
         <div className={`system-status ${online ? 'online' : 'offline'}`}>
           <span className="status-dot" />
           {online ? 'API online' : 'API unavailable'}
         </div>
       </header>
 
+      {page === 'explorer' ? (
+        <DemoExplorer
+          busy={sending || creatingSession || restoring}
+          activeEmail={session ? email : null}
+          onCustomer={selectDemoCustomer}
+          onPrompt={selectDemoPrompt}
+        />
+      ) : (
       <main className="workspace">
         <section className="metrics-grid">
           <div className="metric">
@@ -278,6 +324,9 @@ function App() {
                   Multi-agent assistance powered by retrieval,
                   autonomous tools and persistent memory.
                 </p>
+
+                <button type="button" className="secondary-button"
+                  onClick={() => setPage('explorer')}>Explore demo customers and prompts</button>
 
                 {restoring && (
                   <div className="processing-message">
@@ -377,7 +426,7 @@ function App() {
                 placeholder={
                   session
                     ? 'Ask a question...'
-                    : 'Start a session to send a message...'
+                    : 'Start a session to send your draft...'
                 }
                 disabled={!session || sending || restoring}
                 maxLength={4000}
@@ -403,6 +452,7 @@ function App() {
           />
         </div>
       </main>
+      )}
 
       <footer>
         UDA-Hub · LangGraph · FastAPI · React · SQLite

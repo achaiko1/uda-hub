@@ -1,0 +1,46 @@
+# Git
+.git
+.github
+
+# Credentials
+.env
+.env.*
+
+# Local Python environments
+.venv
+venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+
+# Generated databases
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.sqlite
+**/*.sqlite3
+
+# Logs
+logs
+**/*.log
+
+# Frontend (built separately)
+frontend
+
+# Development files
+.vscode
+.idea
+**/.ipynb_checkpoints
+
+# Original starter and archives
+starter
+solution_backup
+**/*.zip
+**/*.tar.gz
+
+# Benchmark artifacts
+evaluation/results_*.json
+
+# OS files
+.DS_Store
+Thumbs.db
