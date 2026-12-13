@@ -1,10 +1,18 @@
 # UDA-Hub | Agentic Customer Support Platform
 
+[![UDA-Hub CI](https://github.com/achaiko1/uda-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/achaiko1/uda-hub/actions/workflows/ci.yml)
+
 **A full-stack multi-agent AI system for grounded customer support, read-only account operations, and human escalation.**
 
 `Python` · `LangGraph` · `OpenAI` · `FastAPI` · `React` · `TypeScript` · `SQLite` · `Docker`
 
 UDA-Hub combines specialized agents, hybrid retrieval-augmented generation (RAG), bounded tool execution, and persistent conversation memory. A terminal-inspired dashboard exposes the latest agent decision, retrieved sources, tool execution telemetry, and resolution status. The interactive **Demo Explorer** provides synthetic customer profiles, example prompts, support articles, and benchmark results.
+
+![UDA-Hub terminal dashboard](docs/images/dashboard.png)
+
+*Terminal dashboard: a customer-specific operations request with agent routing and execution telemetry.*
+
+[Quick start](#quick-start--docker) · [Demo walkthrough](#try-the-demo) · [Evaluation results](#evaluation-and-testing)
 
 ## Performance at a glance
 
@@ -18,6 +26,90 @@ UDA-Hub combines specialized agents, hybrid retrieval-augmented generation (RAG)
 | Evaluation coverage | **40 scenarios / 45 turns** |
 
 The regression suite passed on Windows and in a Linux Docker container with networking disabled. The frontend production build and lint checks passed with zero lint warnings or errors. See [the benchmark report](evaluation/BENCHMARK.md) for methodology, failure analysis, and limitations. These are small synthetic-domain benchmarks, not production accuracy guarantees.
+
+## Quick start — Docker
+
+Run the complete application locally. No cloud hosting, separate Python or Node.js installation, or GPU is required when using Docker.
+
+### 1. Prerequisites
+
+- Git
+- Docker Desktop or Docker Engine with Docker Compose (on Windows, Docker Desktop with WSL 2)
+- An OpenAI API key for live AI responses
+- Access to this repository if it is private
+
+Start Docker Desktop or your Docker Engine before proceeding. Verify that Docker Compose is available:
+
+```bash
+docker compose version
+```
+
+### 2. Clone the repository
+
+```bash
+git clone https://github.com/achaiko1/uda-hub.git
+cd uda-hub
+```
+
+### 3. Configure API credentials
+
+Create a file named `.env` in the repository root (next to `compose.yaml`) with the following content, replacing the placeholder with your own API key:
+
+```dotenv
+OPENAI_API_KEY=your_api_key_here
+```
+
+Never commit this file or expose your API key. Live chat requests incur API usage costs. The key is supplied to the backend at runtime.
+
+### 4. Launch the application
+
+```bash
+docker compose up -d --build
+docker compose ps
+```
+
+The first build downloads dependencies and may take several minutes. Wait until both services report `healthy`. Databases are initialized automatically with six synthetic customer profiles and 14 support articles; existing database files are preserved.
+
+### 5. Open the dashboard
+
+Visit **[http://localhost:8080](http://localhost:8080)** in your browser. Select **Demo Explorer**, choose a customer, start a conversation, and select an example prompt or type your own question. The first knowledge request may download the embedding model.
+
+The API health endpoint is available at [http://localhost:8080/api/health](http://localhost:8080/api/health).
+
+If startup fails, inspect the service logs:
+
+```bash
+docker compose logs --tail 100
+```
+
+### 6. Stop the application
+
+```bash
+docker compose down
+```
+
+Named volumes preserve database state, checkpoints, model cache and workflow logs across container recreation. To start again, run `docker compose up -d`. Do not use `docker compose down -v` unless you intentionally want to delete that state.
+
+## Try the demo
+
+Open **Demo Explorer** in the dashboard to select a synthetic customer and browse example questions and knowledge articles. Prompts can be edited before submission.
+
+| Customer | Demo email | Subscription | Quota | Account blocked |
+|---|---|---|---:|---|
+| Alice Kingsley | `alice.kingsley@wonderland.com` | Active / Basic | 6 | Yes |
+| Bob Stone | `bob.stone@granite.com` | Cancelled / Premium | 4 | No |
+
+All six seed customer profiles are available in the explorer. These are fictional demo records, not real customer accounts.
+
+| Capability | Example prompt |
+|---|---|
+| Knowledge retrieval | What should I do if I forget my password? |
+| Dynamic tools | What is my subscription tier and monthly quota? |
+| Human escalation | I was charged twice. Can you refund me? |
+| Conversation context | What is my subscription status? Follow up with: What is my monthly quota? |
+| Domain boundaries | Can you explain how black holes work? |
+
+For Alice, a successful subscription lookup should return Basic with a monthly quota of 6. Knowledge answers should cite relevant support articles; refund requests should be recorded for human review, not execute a financial transaction. Model behavior can vary between requests.
 
 ## System architecture
 
@@ -61,56 +153,6 @@ The workflow uses GPT-4o-mini for structured decisions and response generation. 
 | Frontend | React and TypeScript terminal-inspired dashboard with interactive Demo Explorer |
 | Deployment | Docker Compose, CPU-only PyTorch backend, multi-stage Nginx frontend and persistent volumes |
 | Verification | Deterministic regression tests, development and held-out evaluations, GitHub Actions CI workflow |
-
-## Quick start — Docker
-
-Prerequisites: Docker Engine with Docker Compose, and an OpenAI API key. Docker Desktop with WSL 2 is suitable on Windows.
-
-From the repository root, create a local `.env` file:
-
-```dotenv
-OPENAI_API_KEY=your_api_key_here
-```
-
-Never commit this file or expose your API key. Live chat requests incur API usage costs.
-
-```bash
-docker compose up -d --build
-docker compose ps
-```
-
-Open **http://localhost:8080**. The first knowledge request may download the embedding model. Databases are initialized automatically from seed files, and existing databases are preserved.
-
-Check the API through the reverse proxy at http://localhost:8080/api/health.
-
-Stop the application:
-
-```bash
-docker compose down
-```
-
-Named volumes preserve database state, checkpoints, model cache and workflow logs across container recreation. Do not use `docker compose down -v` unless you intentionally want to delete that state.
-
-## Try the demo
-
-Open **Demo Explorer** in the dashboard to select a synthetic customer and browse example questions and knowledge articles. Prompts can be edited before submission.
-
-| Customer | Demo email | Subscription | Quota | Account blocked |
-|---|---|---|---:|---|
-| Alice Kingsley | `alice.kingsley@wonderland.com` | Active / Basic | 6 | Yes |
-| Bob Stone | `bob.stone@granite.com` | Cancelled / Premium | 4 | No |
-
-All six seed customer profiles are available in the explorer. These are fictional demo records, not real customer accounts.
-
-| Capability | Example prompt |
-|---|---|
-| Knowledge retrieval | What should I do if I forget my password? |
-| Dynamic tools | What is my subscription tier and monthly quota? |
-| Human escalation | I was charged twice. Can you refund me? |
-| Conversation context | What is my subscription status? Follow up with: What is my monthly quota? |
-| Domain boundaries | Can you explain how black holes work? |
-
-For Alice, a successful subscription lookup should return Basic with a monthly quota of 6. Knowledge answers should cite relevant support articles; refund requests should be recorded for human review, not execute a financial transaction. Model behavior can vary between requests.
 
 ## Local development
 
@@ -183,14 +225,9 @@ npm run lint
 npm run build
 ```
 
-The [CI workflow](.github/workflows/ci.yml) is configured to build and test the backend with networking disabled during deterministic tests and dataset validation, and lint, compile and build the frontend. Hosted CI execution is pending repository publication.
+The [CI workflow](.github/workflows/ci.yml) is configured to build and test the backend with networking disabled during deterministic tests and dataset validation, and lint, compile and build the frontend. The first hosted GitHub Actions workflow passed on commit `7fc62be`, validating the backend regression suite, evaluation datasets, frontend linting and TypeScript compilation, and both Docker image builds.
 
 ## Screenshots
-
-### Terminal dashboard
-Shows a live support conversation, execution telemetry, and the routed agent path for a customer-specific operations request.
-
-![UDA-Hub terminal dashboard](docs/images/dashboard.png)
 
 ### Demo Explorer
 Provides synthetic customer fixtures, seeded account states, and guided prompts so recruiters can interact with the system immediately.
